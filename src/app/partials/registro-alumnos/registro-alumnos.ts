@@ -70,8 +70,17 @@ export class RegistroAlumnos implements OnInit {
       return;
     }
 
-    console.log('Datos listos del alumno:', this.alumno);
-    this.notificationService.success('Formulario de alumno validado correctamente');
+    this.alumnosService.registrarAlumno(this.alumno).subscribe(
+      (response) => {
+        console.log('Respuesta del backend:', response);
+        this.notificationService.success('Alumno registrado correctamente');
+        this.regresar();
+      },
+      (error) => {
+        console.error('Error al registrar el alumno:', error);
+        this.notificationService.error('Error al registrar el alumno');
+      }
+    );
   }
 
   public actualizar(): void {}

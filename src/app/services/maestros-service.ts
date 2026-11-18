@@ -1,4 +1,8 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
 
@@ -6,8 +10,17 @@ import { ValidatorService } from './tools/validator-service';
   providedIn: 'root',
 })
 export class MaestrosService {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
+
+  private getAuthHeaders(): HttpHeaders {
+    const token = this.authService.getSessionToken();
+    return token
+      ? new HttpHeaders({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` })
+      : new HttpHeaders({ 'Content-Type': 'application/json' });
+  }
 
   public esquemaMaestro() {
     return {
@@ -89,5 +102,10 @@ export class MaestrosService {
     }
 
     return error;
+  }
+
+  // Método para registrar un nuevo maestro en la base de datos
+  public registrarMaestro(data: any): Observable<any> {
+    return this.http.post<any>(`${environment.url_api}/maestros/`, data, { headers: this.getAuthHeaders() });
   }
 }

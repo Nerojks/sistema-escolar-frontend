@@ -113,8 +113,17 @@ export class RegistroMaestros implements OnInit {
       return;
     }
 
-    console.log('Datos listos del maestro:', this.maestro);
-    this.notificationService.success('Formulario de maestro validado correctamente');
+    this.maestrosService.registrarMaestro(this.maestro).subscribe(
+      (response) => {
+        console.log('Respuesta del backend:', response);
+        this.notificationService.success('Maestro registrado correctamente');
+        this.regresar();
+      },
+      (error) => {
+        console.error('Error al registrar el maestro:', error);
+        this.notificationService.error('Error al registrar el maestro');
+      }
+    );
   }
 
   public actualizar(): void {}
