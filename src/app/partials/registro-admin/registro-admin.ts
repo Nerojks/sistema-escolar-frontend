@@ -3,7 +3,8 @@ import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { Location } from '@angular/common';
 import { AdministradoresService } from '../../services/administradores-service';
 //Importar la interfaz de datos del administrador
-import { DatosAdministrador } from '../../interfaces/usuarios.interfaces';
+import { DatosAdministrador, ErroresFormulario } from '../../interfaces/usuarios.interfaces';
+import { mensajeError } from '../../shared/mensaje-error';
 import { NotificationService } from '../../services/tools/notification-service';
 
 @Component({
@@ -25,10 +26,9 @@ export class RegistroAdmin implements OnInit {
   //Inyectar el servicio de notificaciones para mostrar mensajes al usuario
   private notificationService = inject(NotificationService);
 
-
   //Declarar las variables para el formulario de registro
-  public admin: any = {};
-  public errors: any = {};
+  public admin: DatosAdministrador = this.administradoresService.esquemaAdmin();
+  public errors: ErroresFormulario = {};
   public editar: boolean = false;
   public idUser: number = 0;
 
@@ -43,7 +43,7 @@ export class RegistroAdmin implements OnInit {
   ngOnInit(): void {
     //Si el rol es administrador, se inicializa el objeto admin con los datos del usuario
     this.admin = this.administradoresService.esquemaAdmin();
-    this.admin.rol = this.rol;
+    this.admin.rol = this.rol || 'administrador';
     console.log('Datos del administrador:', this.admin);
   }
 
@@ -71,7 +71,7 @@ export class RegistroAdmin implements OnInit {
     }
   }
 
-  public registrar(){
+  public registrar() {
     // Lógica para validar si el usuario administrador trae datos o no en los campos del formulario
     this.errors = {};
     this.errors = this.administradoresService.validarAdmin(this.admin, this.editar);
@@ -92,6 +92,9 @@ export class RegistroAdmin implements OnInit {
       return;
     }
 
+    //Asegurar que el rol se envíe al backend
+    this.admin.rol = this.rol || 'administrador';
+
     //Lógica para registrar o actualizar los datos del administrador
     this.administradoresService.registrarAdmin(this.admin).subscribe(
       (response) => {
@@ -99,14 +102,15 @@ export class RegistroAdmin implements OnInit {
         console.log('Respuesta del backend:', response);
         this.notificationService.success('Administrador registrado correctamente');
         this.regresar();
-      }, (error) => {
+      },
+      (error) => {
         console.error('Error al registrar el administrador:', error);
-        this.notificationService.error('Error al registrar el administrador');
+        this.notificationService.error(mensajeError(error, 'Error al registrar el administrador'));
       }
-    )
+    );
   }
 
-  public actualizar(){
+  public actualizar() {
 
   }
 

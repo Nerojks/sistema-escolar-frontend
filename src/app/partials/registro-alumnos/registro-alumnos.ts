@@ -12,7 +12,7 @@ import { NotificationService } from '../../services/tools/notification-service';
 })
 export class RegistroAlumnos implements OnInit {
   @Input() rol: string = '';
-  @Input() datos_user: any = {};
+  @Input() datos_user: DatosAlumno = {} as DatosAlumno;
 
   private location = inject(Location);
   private alumnosService = inject(AlumnosService);

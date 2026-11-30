@@ -1,60 +1,65 @@
 import { Component, inject, Input, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { MaestrosService } from '../../services/maestros-service';
 import { NotificationService } from '../../services/tools/notification-service';
+import { mensajeError } from '../../shared/mensaje-error';
+import { DatosMaestro, ErroresFormulario, RegistroMaestro } from '../../interfaces/usuarios.interfaces';
 
 @Component({
   selector: 'app-registro-maestros',
   imports: [...SHARED_IMPORTS],
+  providers: [provideNativeDateAdapter()],
   templateUrl: './registro-maestros.html',
   styleUrl: './registro-maestros.scss',
 })
 export class RegistroMaestros implements OnInit {
   @Input() rol: string = '';
-  @Input() datos_user: any = {};
+  @Input() datos_user: DatosMaestro = {} as DatosMaestro;
 
   private location = inject(Location);
   private maestrosService = inject(MaestrosService);
   private notificationService = inject(NotificationService);
 
-  public maestro: any = {};
-  public errors: any = {};
+  public maestro: RegistroMaestro = this.maestrosService.esquemaMaestro();
+  public errors: ErroresFormulario = {};
   public editar: boolean = false;
   public idUser: number = 0;
 
-  // Variables para contraseñas
+  // Variables para el campo de contraseña
   public hide_1: boolean = false;
   public hide_2: boolean = false;
   public inputType_1: string = 'password';
   public inputType_2: string = 'password';
 
-  // Opciones para el select de Área de investigación
-  public areas: any[] = [
-    { value: '1', viewValue: 'Desarrollo Web' },
-    { value: '2', viewValue: 'Programación' },
-    { value: '3', viewValue: 'Bases de datos' },
-    { value: '4', viewValue: 'Redes' },
-    { value: '5', viewValue: 'Matemáticas' },
+  // La fecha de nacimiento no puede ser futura
+  public maxDate: Date = new Date();
+
+  public areas_investigacion: string[] = [
+    'Desarrollo Web',
+    'Programación',
+    'Bases de datos',
+    'Redes',
+    'Matemáticas',
   ];
 
-  // Opciones para los checkboxes de Materias
-  public materias: any[] = [
-    { value: '1', nombre: 'Aplicaciones Web' },
-    { value: '2', nombre: 'Programación 1' },
-    { value: '3', nombre: 'Bases de datos' },
-    { value: '4', nombre: 'Tecnologías Web' },
-    { value: '5', nombre: 'Minería de datos' },
-    { value: '6', nombre: 'Desarrollo móvil' },
-    { value: '7', nombre: 'Estructuras de datos' },
-    { value: '8', nombre: 'Administración de redes' },
-    { value: '9', nombre: 'Ingeniería de Software' },
-    { value: '10', nombre: 'Administración de S.O.' },
+  public materias: string[] = [
+    'Aplicaciones Web',
+    'Programación 1',
+    'Bases de datos',
+    'Tecnologías Web',
+    'Minería de datos',
+    'Desarrollo móvil',
+    'Estructuras de datos',
+    'Administración de redes',
+    'Ingeniería de Software',
+    'Administración de S.O.',
   ];
 
   ngOnInit(): void {
     this.maestro = this.maestrosService.esquemaMaestro();
-    this.maestro.rol = this.rol;
+    this.maestro.rol = this.rol || 'maestro';
   }
 
   public regresar(): void {
@@ -62,39 +67,22 @@ export class RegistroMaestros implements OnInit {
   }
 
   public showPassword(): void {
-    this.inputType_1 = this.inputType_1 === 'password' ? 'text' : 'password';
+    this.inputType_1 = this.hide_1 ? 'password' : 'text';
     this.hide_1 = !this.hide_1;
   }
 
   public showPwdConfirmar(): void {
-    this.inputType_2 = this.inputType_2 === 'password' ? 'text' : 'password';
+    this.inputType_2 = this.hide_2 ? 'password' : 'text';
     this.hide_2 = !this.hide_2;
   }
 
   public changeFecha(event: any): void {
-    if (event.value) {
-      this.maestro.fecha_nacimiento = event.value.toISOString().split('T')[0];
+    if (event?.value) {
+      const fecha = event.value instanceof Date ? event.value : new Date(event.value);
+      if (!isNaN(fecha.getTime())) {
+        this.maestro.fecha_nacimiento = fecha;
+      }
     }
-  }
-
-  public checkboxChange(event: any): void {
-    if (event.checked) {
-      this.maestro.materias_json.push(event.source.value);
-    } else {
-      this.maestro.materias_json.forEach((materia: any, index: number) => {
-        if (materia === event.source.value) {
-          this.maestro.materias_json.splice(index, 1);
-        }
-      });
-    }
-  }
-
-  public revisarSeleccion(nombre: string): boolean {
-    if (this.maestro.materias_json) {
-      const busqueda = this.maestro.materias_json.find((element: any) => element === nombre);
-      return busqueda !== undefined;
-    }
-    return false;
   }
 
   public registrar(): void {
@@ -113,23 +101,55 @@ export class RegistroMaestros implements OnInit {
       return;
     }
 
-    this.maestrosService.registrarMaestro(this.maestro).subscribe(
-      (response) => {
-        console.log('Respuesta del backend:', response);
+    const fechaRaw = this.maestro.fecha_nacimiento;
+    const fechaFormateada =
+      fechaRaw instanceof Date
+        ? this.formatearFecha(fechaRaw)
+        : String(fechaRaw || '').split('T')[0];
+
+    const data = {
+      ...this.maestro,
+      rol: this.rol || 'maestro',
+      fecha_nacimiento: fechaFormateada,
+    };
+
+    this.maestrosService.registrarMaestro(data).subscribe({
+      next: () => {
         this.notificationService.success('Maestro registrado correctamente');
         this.regresar();
       },
-      (error) => {
-        console.error('Error al registrar el maestro:', error);
-        this.notificationService.error('Error al registrar el maestro');
-      }
-    );
+      error: (error) => {
+        this.notificationService.error(mensajeError(error, 'Error al registrar el maestro'));
+      },
+    });
   }
 
   public actualizar(): void {}
 
+  // Agrega o quita una materia de la lista seleccionada
+  public checkboxChange(event: { checked: boolean }, materia: string): void {
+    if (!Array.isArray(this.maestro.materias_array)) {
+      this.maestro.materias_array = [];
+    }
+
+    if (event.checked) {
+      if (!this.maestro.materias_array.includes(materia)) {
+        this.maestro.materias_array.push(materia);
+      }
+    } else {
+      this.maestro.materias_array = this.maestro.materias_array.filter(
+        (m: string) => m !== materia
+      );
+    }
+  }
+
+  public revisarSeleccion(materia: string): boolean {
+    return this.maestro.materias_array?.includes(materia) ?? false;
+  }
+
   public soloLetras(event: KeyboardEvent): void {
     const charCode = event.key.charCodeAt(0);
+
     if (
       !(charCode >= 65 && charCode <= 90) &&
       !(charCode >= 97 && charCode <= 122) &&
@@ -137,5 +157,11 @@ export class RegistroMaestros implements OnInit {
     ) {
       event.preventDefault();
     }
+  }
+
+  private formatearFecha(fecha: Date): string {
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}`;
   }
 }

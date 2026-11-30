@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
+import { AlumnoApi, ErroresFormulario, RegistroAlumno } from '../interfaces/usuarios.interfaces';
 
 @Injectable({
   providedIn: 'root',
@@ -22,7 +23,8 @@ export class AlumnosService {
       : new HttpHeaders({ 'Content-Type': 'application/json' });
   }
 
-  public esquemaAlumno() {
+  // Modelo vacío del formulario de registro
+  public esquemaAlumno(): RegistroAlumno {
     return {
       rol: '',
       matricula: '',
@@ -31,7 +33,7 @@ export class AlumnosService {
       email: '',
       password: '',
       confirmar_password: '',
-      fecha_nacimiento: '',
+      fecha_nacimiento: null,
       curp: '',
       rfc: '',
       edad: null,
@@ -40,8 +42,9 @@ export class AlumnosService {
     };
   }
 
-  public validarAlumno(data: any, editar: boolean) {
-    const error: any = {};
+  // Validación para el formulario
+  public validarAlumno(data: any, editar: boolean): ErroresFormulario {
+    const error: ErroresFormulario = {};
 
     if (!this.validatorService.required(data['matricula'])) {
       error['matricula'] = this.errorService.required;
@@ -70,6 +73,8 @@ export class AlumnosService {
 
       if (!this.validatorService.required(data['confirmar_password'])) {
         error['confirmar_password'] = this.errorService.required;
+      } else if (data['password'] !== data['confirmar_password']) {
+        error['confirmar_password'] = 'Las contraseñas no coinciden';
       }
     }
 
@@ -79,10 +84,8 @@ export class AlumnosService {
 
     if (!this.validatorService.required(data['curp'])) {
       error['curp'] = this.errorService.required;
-    } else if (!this.validatorService.min(data['curp'], 18)) {
-      error['curp'] = this.errorService.min(18);
-    } else if (!this.validatorService.max(data['curp'], 18)) {
-      error['curp'] = this.errorService.max(18);
+    } else if (String(data['curp']).length !== 18) {
+      error['curp'] = 'La CURP debe tener 18 caracteres';
     }
 
     if (!this.validatorService.required(data['rfc'])) {
@@ -97,8 +100,8 @@ export class AlumnosService {
       error['edad'] = this.errorService.required;
     } else if (!this.validatorService.numeric(data['edad'])) {
       error['edad'] = 'El formato es solo números';
-    } else if (data['edad'] < 18) {
-      error['edad'] = 'La edad debe ser mayor o igual a 18';
+    } else if (Number(data['edad']) < 15) {
+      error['edad'] = 'La edad debe ser mayor o igual a 15';
     }
 
     if (!this.validatorService.required(data['telefono'])) {
@@ -112,8 +115,17 @@ export class AlumnosService {
     return error;
   }
 
-  // Método para registrar un nuevo alumno en la base de datos
-  public registrarAlumno(data: any): Observable<any> {
-    return this.http.post<any>(`${environment.url_api}/alumnos/`, data, { headers: this.getAuthHeaders() });
+  // Método para registrar un nuevo alumno en la base de datos (POST)
+  public registrarAlumno(data: any): Observable<unknown> {
+    return this.http.post<unknown>(`${environment.url_api}/alumnos/`, data, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  // Método para obtener la lista de alumnos desde la base de datos (GET)
+  public obtenerListaAlumnos(): Observable<AlumnoApi[]> {
+    return this.http.get<AlumnoApi[]>(`${environment.url_api}/lista-alumnos/`, {
+      headers: this.getAuthHeaders(),
+    });
   }
 }

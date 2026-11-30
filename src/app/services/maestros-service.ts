@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
+import { ErroresFormulario, MaestroApi, RegistroMaestro } from '../interfaces/usuarios.interfaces';
 
 @Injectable({
   providedIn: 'root',
@@ -22,7 +23,8 @@ export class MaestrosService {
       : new HttpHeaders({ 'Content-Type': 'application/json' });
   }
 
-  public esquemaMaestro() {
+  // Modelo vacío del formulario de registro
+  public esquemaMaestro(): RegistroMaestro {
     return {
       rol: '',
       id_trabajador: '',
@@ -31,17 +33,18 @@ export class MaestrosService {
       email: '',
       password: '',
       confirmar_password: '',
-      fecha_nacimiento: '',
+      fecha_nacimiento: null,
       telefono: '',
       rfc: '',
       cubiculo: '',
       area_investigacion: '',
-      materias_json: [] as string[],
+      materias_array: [],
     };
   }
 
-  public validarMaestro(data: any, editar: boolean) {
-    const error: any = {};
+  // Validación para el formulario
+  public validarMaestro(data: any, editar: boolean): ErroresFormulario {
+    const error: ErroresFormulario = {};
 
     if (!this.validatorService.required(data['id_trabajador'])) {
       error['id_trabajador'] = this.errorService.required;
@@ -70,6 +73,8 @@ export class MaestrosService {
 
       if (!this.validatorService.required(data['confirmar_password'])) {
         error['confirmar_password'] = this.errorService.required;
+      } else if (data['password'] !== data['confirmar_password']) {
+        error['confirmar_password'] = 'Las contraseñas no coinciden';
       }
     }
 
@@ -97,15 +102,25 @@ export class MaestrosService {
       error['area_investigacion'] = this.errorService.required;
     }
 
-    if (!data['materias_json'] || data['materias_json'].length === 0) {
-      error['materias_json'] = 'Debes seleccionar al menos una materia';
+    const materias = data['materias_array'] ?? data['materias_json'];
+    if (!Array.isArray(materias) || materias.length === 0) {
+      error['materias_array'] = 'Debes seleccionar materias para poder registrarte';
     }
 
     return error;
   }
 
-  // Método para registrar un nuevo maestro en la base de datos
-  public registrarMaestro(data: any): Observable<any> {
-    return this.http.post<any>(`${environment.url_api}/maestros/`, data, { headers: this.getAuthHeaders() });
+  // Registrar un nuevo maestro en el backend
+  public registrarMaestro(data: any): Observable<unknown> {
+    return this.http.post<unknown>(`${environment.url_api}/maestros/`, data, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  // Obtener la lista de maestros desde la base de datos (GET)
+  public obtenerListaMaestros(): Observable<MaestroApi[]> {
+    return this.http.get<MaestroApi[]>(`${environment.url_api}/lista-maestros/`, {
+      headers: this.getAuthHeaders(),
+    });
   }
 }
