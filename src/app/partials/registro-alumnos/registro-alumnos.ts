@@ -2,6 +2,7 @@ import { Component, inject, Input, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
 import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { AlumnosService } from '../../services/alumnos-service';
+import { DatosAlumno } from '../../interfaces/usuarios.interfaces';
 import { NotificationService } from '../../services/tools/notification-service';
 
 @Component({
@@ -31,7 +32,7 @@ export class RegistroAlumnos implements OnInit {
 
   ngOnInit(): void {
     this.alumno = this.alumnosService.esquemaAlumno();
-    this.alumno.rol = this.rol;
+    this.alumno.rol = this.rol || 'alumno';
   }
 
   public regresar(): void {
@@ -69,6 +70,8 @@ export class RegistroAlumnos implements OnInit {
       this.alumno.confirmar_password = '';
       return;
     }
+
+    this.alumno.rol = this.rol || 'alumno';
 
     this.alumnosService.registrarAlumno(this.alumno).subscribe(
       (response) => {
