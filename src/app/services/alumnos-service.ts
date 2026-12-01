@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
@@ -16,6 +16,8 @@ export class AlumnosService {
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
 
+  public listaAlumnos: AlumnoApi[] = [];
+
   private getAuthHeaders(): HttpHeaders {
     const token = this.authService.getSessionToken();
     return token
@@ -23,7 +25,6 @@ export class AlumnosService {
       : new HttpHeaders({ 'Content-Type': 'application/json' });
   }
 
-  // Modelo vacío del formulario de registro
   public esquemaAlumno(): RegistroAlumno {
     return {
       rol: '',
@@ -42,7 +43,6 @@ export class AlumnosService {
     };
   }
 
-  // Validación para el formulario
   public validarAlumno(data: any, editar: boolean): ErroresFormulario {
     const error: ErroresFormulario = {};
 
@@ -115,17 +115,38 @@ export class AlumnosService {
     return error;
   }
 
-  // Método para registrar un nuevo alumno en la base de datos (POST)
   public registrarAlumno(data: any): Observable<unknown> {
     return this.http.post<unknown>(`${environment.url_api}/alumnos/`, data, {
       headers: this.getAuthHeaders(),
     });
   }
 
-  // Método para obtener la lista de alumnos desde la base de datos (GET)
   public obtenerListaAlumnos(): Observable<AlumnoApi[]> {
     return this.http.get<AlumnoApi[]>(`${environment.url_api}/lista-alumnos/`, {
       headers: this.getAuthHeaders(),
+    });
+  }
+
+  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los alumnos
+  public obtenerUsuarios(onSuccess?: (data: AlumnoApi[]) => void, onError?: (err: unknown) => void): void {
+    this.http.get<AlumnoApi[]>(`${environment.url_api}/lista-alumnos/`, {
+      headers: this.getAuthHeaders(),
+    }).pipe(
+      tap((res) => {
+        this.listaAlumnos = Array.isArray(res) ? res : [];
+      })
+    ).subscribe({
+      next: (res) => {
+        if (onSuccess) {
+          onSuccess(this.listaAlumnos);
+        }
+      },
+      error: (err) => {
+        console.error('Error al obtener alumnos:', err);
+        if (onError) {
+          onError(err);
+        }
+      }
     });
   }
 }

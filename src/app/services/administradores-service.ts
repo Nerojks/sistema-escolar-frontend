@@ -1,21 +1,30 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
 import { AdministradorApi, DatosAdministrador, ErroresFormulario } from '../interfaces/usuarios.interfaces';
-import { Observable } from 'rxjs';
+import { AuthService } from './auth-service';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AdministradoresService {
-  //Inyectar los servicios para validaciones y errores
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
 
-  //Método para definir el esquema de validación para los datos del administrador
+  public listaAdmins: AdministradorApi[] = [];
+
+  private getAuthHeaders(): HttpHeaders {
+    const token = this.authService.getSessionToken();
+    return token
+      ? new HttpHeaders({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` })
+      : new HttpHeaders({ 'Content-Type': 'application/json' });
+  }
+
   public esquemaAdmin(): DatosAdministrador {
     return {
       rol: '',
@@ -33,80 +42,97 @@ export class AdministradoresService {
   }
 
   public validarAdmin(data: DatosAdministrador, editar: boolean): ErroresFormulario {
-
-    // Lógica de validación para los datos del administrador
     const error: ErroresFormulario = {};
 
-    //Validaciones
-    if(!this.validatorService.required(data["clave_admin"])){
+    if (!this.validatorService.required(data["clave_admin"])) {
       error["clave_admin"] = this.errorService.required;
     }
 
-    if(!this.validatorService.required(data["first_name"])){
+    if (!this.validatorService.required(data["first_name"])) {
       error["first_name"] = this.errorService.required;
     }
 
-    if(!this.validatorService.required(data["last_name"])){
+    if (!this.validatorService.required(data["last_name"])) {
       error["last_name"] = this.errorService.required;
     }
 
-    if(!this.validatorService.required(data["email"])){
+    if (!this.validatorService.required(data["email"])) {
       error["email"] = this.errorService.required;
-    }else if(!this.validatorService.max(data["email"], 40)){
+    } else if (!this.validatorService.max(data["email"], 40)) {
       error["email"] = this.errorService.max(40);
-    }else if (!this.validatorService.email(data['email'])) {
+    } else if (!this.validatorService.email(data['email'])) {
       error['email'] = this.errorService.email;
     }
 
-    if(!editar){
-      if(!this.validatorService.required(data["password"])){
+    if (!editar) {
+      if (!this.validatorService.required(data["password"])) {
         error["password"] = this.errorService.required;
       }
 
-      if(!this.validatorService.required(data["confirmar_password"])){
+      if (!this.validatorService.required(data["confirmar_password"])) {
         error["confirmar_password"] = this.errorService.required;
       }
     }
 
-    if(!this.validatorService.required(data["rfc"])){
+    if (!this.validatorService.required(data["rfc"])) {
       error["rfc"] = this.errorService.required;
-    }else if(!this.validatorService.min(data["rfc"], 12)){
+    } else if (!this.validatorService.min(data["rfc"], 12)) {
       error["rfc"] = this.errorService.min(12);
-    }else if(!this.validatorService.max(data["rfc"], 13)){
+    } else if (!this.validatorService.max(data["rfc"], 13)) {
       error["rfc"] = this.errorService.max(13);
     }
 
-    if(!this.validatorService.required(data["edad"])){
+    if (!this.validatorService.required(data["edad"])) {
       error["edad"] = this.errorService.required;
-    }else if(!this.validatorService.numeric(data["edad"])){
+    } else if (!this.validatorService.numeric(data["edad"])) {
       error["edad"] = "El formato es solo números";
-    }else if(data["edad"]<18){
+    } else if (data["edad"] < 18) {
       error["edad"] = "La edad debe ser mayor o igual a 18";
     }
 
-    if(!this.validatorService.required(data["telefono"])){
+    if (!this.validatorService.required(data["telefono"])) {
       error["telefono"] = this.errorService.required;
     }
 
-    if(!this.validatorService.required(data["ocupacion"])){
+    if (!this.validatorService.required(data["ocupacion"])) {
       error["ocupacion"] = this.errorService.required;
     }
 
-    //Return JSON con los errores encontrados, si no hay errores el JSON estará vacío
     return error;
   }
 
-  // Método para registrar un nuevo administrador en la base de datos
-  // Creamos la función con la endpint de la API y el método POST para enviar los datos del administrador al backend
   public registrarAdmin(data: DatosAdministrador): Observable<unknown> {
-    // Llamada al endpoint de la API directamente en el return para registrar un nuevo administrador
-    return this.http.post<unknown>(`${environment.url_api}/admin/`, data);
+    return this.http.post<unknown>(`${environment.url_api}/admin/`, data, {
+      headers: this.getAuthHeaders(),
+    });
   }
 
-  // Método para obtener la lista de administradores desde la base de datos
   public obtenerListaAdmins(): Observable<AdministradorApi[]> {
-    // Llamada al endpoint de la API directamente en el return para obtener la lista de administradores
-    return this.http.get<AdministradorApi[]>(`${environment.url_api}/lista-admins/`);
+    return this.http.get<AdministradorApi[]>(`${environment.url_api}/lista-admins/`, {
+      headers: this.getAuthHeaders(),
+    });
   }
 
+  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los administradores
+  public obtenerUsuarios(onSuccess?: (data: AdministradorApi[]) => void, onError?: (err: unknown) => void): void {
+    this.http.get<AdministradorApi[]>(`${environment.url_api}/lista-admins/`, {
+      headers: this.getAuthHeaders(),
+    }).pipe(
+      tap((res) => {
+        this.listaAdmins = Array.isArray(res) ? res : [];
+      })
+    ).subscribe({
+      next: (res) => {
+        if (onSuccess) {
+          onSuccess(this.listaAdmins);
+        }
+      },
+      error: (err) => {
+        console.error('Error al obtener administradores:', err);
+        if (onError) {
+          onError(err);
+        }
+      }
+    });
+  }
 }

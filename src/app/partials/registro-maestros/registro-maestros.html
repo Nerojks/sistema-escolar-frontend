@@ -194,7 +194,7 @@
               class="checkbox-item"
               color="primary"
               [value]="materia"
-              (change)="checkboxChange($event)"
+              (change)="checkboxChange($event, materia)"
               [checked]="revisarSeleccion(materia)"
             >
               <div class="d-checkbox-nombre">{{ materia }}</div>

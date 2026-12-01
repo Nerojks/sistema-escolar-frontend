@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
@@ -16,6 +16,8 @@ export class MaestrosService {
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
 
+  public listaMaestros: MaestroApi[] = [];
+
   private getAuthHeaders(): HttpHeaders {
     const token = this.authService.getSessionToken();
     return token
@@ -23,7 +25,6 @@ export class MaestrosService {
       : new HttpHeaders({ 'Content-Type': 'application/json' });
   }
 
-  // Modelo vacío del formulario de registro
   public esquemaMaestro(): RegistroMaestro {
     return {
       rol: '',
@@ -42,7 +43,6 @@ export class MaestrosService {
     };
   }
 
-  // Validación para el formulario
   public validarMaestro(data: any, editar: boolean): ErroresFormulario {
     const error: ErroresFormulario = {};
 
@@ -110,17 +110,38 @@ export class MaestrosService {
     return error;
   }
 
-  // Registrar un nuevo maestro en el backend
   public registrarMaestro(data: any): Observable<unknown> {
     return this.http.post<unknown>(`${environment.url_api}/maestros/`, data, {
       headers: this.getAuthHeaders(),
     });
   }
 
-  // Obtener la lista de maestros desde la base de datos (GET)
   public obtenerListaMaestros(): Observable<MaestroApi[]> {
     return this.http.get<MaestroApi[]>(`${environment.url_api}/lista-maestros/`, {
       headers: this.getAuthHeaders(),
+    });
+  }
+
+  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los maestros
+  public obtenerUsuarios(onSuccess?: (data: MaestroApi[]) => void, onError?: (err: unknown) => void): void {
+    this.http.get<MaestroApi[]>(`${environment.url_api}/lista-maestros/`, {
+      headers: this.getAuthHeaders(),
+    }).pipe(
+      tap((res) => {
+        this.listaMaestros = Array.isArray(res) ? res : [];
+      })
+    ).subscribe({
+      next: (res) => {
+        if (onSuccess) {
+          onSuccess(this.listaMaestros);
+        }
+      },
+      error: (err) => {
+        console.error('Error al obtener maestros:', err);
+        if (onError) {
+          onError(err);
+        }
+      }
     });
   }
 }
