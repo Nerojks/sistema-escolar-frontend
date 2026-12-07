@@ -1,145 +1,212 @@
-import { Component, OnInit, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AfterViewInit, Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { Observable } from 'rxjs';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MaestrosService } from '../../services/maestros-service';
-import { AuthService } from '../../services/auth-service';
-import { MaestroApi } from '../../interfaces/usuarios.interfaces';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { PageHeader } from '../../partials/page-header/page-header';
+import { AuthService } from '../../services/auth-service';
+import { MaestrosService } from '../../services/maestros-service';
+
+export interface MaestroFila {
+  id: number;
+  id_trabajador?: string;
+  fecha_nacimiento?: string;
+  telefono?: string;
+  rfc?: string;
+  cubiculo?: string;
+  area_investigacion?: string;
+  materias_array?: string;
+  materias_json?: string[];
+  user: {
+    id: number;
+    first_name: string;
+    last_name: string;
+    email: string;
+    is_active: boolean;
+  };
+}
 
 @Component({
   selector: 'app-maestros-screen',
   standalone: true,
   imports: [
-    CommonModule,
+    ...SHARED_IMPORTS,
     PageHeader,
     MatTableModule,
     MatPaginatorModule,
     MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
+    MatSnackBarModule,
   ],
   templateUrl: './maestros-screen.html',
   styleUrl: './maestros-screen.scss',
 })
-export class MaestrosScreen implements OnInit {
-  private maestrosService = inject(MaestrosService);
+export class MaestrosScreen implements OnInit, AfterViewInit {
   private authService = inject(AuthService);
+  private maestrosService = inject(MaestrosService);
   private router = inject(Router);
+  private snackBar = inject(MatSnackBar);
 
-  public displayedColumns: string[] = [
-    'id',
+  @ViewChild(MatPaginator) paginator?: MatPaginator;
+  @ViewChild(MatSort) sort?: MatSort;
+  @ViewChild('confirmarEliminarTpl') confirmarEliminarTpl?: TemplateRef<unknown>;
+
+  rol: string = '';
+  name_user: string = '';
+  currentUserId: number | null = null;
+  cargando: boolean = false;
+  dataSource = new MatTableDataSource<MaestroFila>([]);
+  displayedColumns: string[] = [
+    'id_trabajador',
     'nombre',
     'apellidos',
-    'id_trabajador',
     'email',
     'fecha_nacimiento',
     'telefono',
     'rfc',
     'cubiculo',
     'area_investigacion',
+    'materias',
     'editar',
     'eliminar',
   ];
 
-  public dataSource = new MatTableDataSource<MaestroApi>([]);
-  public cargando = true;
-  public name_user = '';
-  public rol = '';
+  ngOnInit(): void {
+    this.rol = (this.authService.getUserRole() || '').toLowerCase();
+    this.name_user = this.authService.getUserCompleteName() || '';
+    this.currentUserId = Number(this.authService.getUserId()) || null;
 
-  private paginator!: MatPaginator;
-  private sort!: MatSort;
+    this.dataSource.filterPredicate = (data: MaestroFila, filter: string) => {
+      const termino = filter.trim().toLowerCase();
+      const nombre = (data.user?.first_name || '').toLowerCase();
+      const apellidos = (data.user?.last_name || '').toLowerCase();
+      return nombre.includes(termino) || apellidos.includes(termino);
+    };
 
-  @ViewChild(MatPaginator) set matPaginator(mp: MatPaginator) {
-    if (mp) {
-      this.paginator = mp;
+    this.cargarMaestros();
+  }
+
+  ngAfterViewInit(): void {
+    this.vincularTabla();
+  }
+
+  private vincularTabla(): void {
+    if (this.paginator) {
       this.dataSource.paginator = this.paginator;
     }
-  }
-
-  @ViewChild(MatSort) set matSort(ms: MatSort) {
-    if (ms) {
-      this.sort = ms;
+    if (this.sort) {
       this.dataSource.sort = this.sort;
-      this.configurarOrdenamientoYFiltro();
     }
   }
 
-  ngOnInit(): void {
-    this.name_user = this.authService.getUserCompleteName() || 'Administrador';
-    this.rol = this.authService.getUserRole() || 'administrador';
-    this.configurarOrdenamientoYFiltro();
-    this.obtenerUsuarios();
+  private mostrarAviso(mensaje: string, duracion: number = 3500): void {
+    this.snackBar.open(mensaje, '×', {
+      duration: duracion,
+      horizontalPosition: 'end',
+      verticalPosition: 'top',
+    });
   }
 
-  private configurarOrdenamientoYFiltro(): void {
-    this.dataSource.sortingDataAccessor = (item: MaestroApi, property: string): string | number => {
-      switch (property) {
-        case 'id':
-          return Number(item.id ?? 0);
-        case 'nombre':
-          return (item.user?.first_name ?? '').toLowerCase();
-        case 'apellidos':
-          return (item.user?.last_name ?? '').toLowerCase();
-        case 'id_trabajador':
-          return String(item.id_trabajador ?? '').toLowerCase();
-        case 'email':
-          return (item.user?.email ?? '').toLowerCase();
-        default:
-          return String((item as unknown as Record<string, unknown>)[property] ?? '').toLowerCase();
-      }
-    };
-
-    this.dataSource.filterPredicate = (data: MaestroApi, filter: string): boolean => {
-      const nombre = (data.user?.first_name ?? '').toLowerCase();
-      return nombre.includes(filter.trim().toLowerCase());
-    };
-  }
-
-  public applyFilter(event: Event): void {
-    const filterValue = (event.target as HTMLInputElement).value;
-    this.dataSource.filter = filterValue.trim().toLowerCase();
-
+  applyFilter(event: Event): void {
+    const valor = (event.target as HTMLInputElement)?.value ?? '';
+    this.dataSource.filter = valor.trim().toLowerCase();
     if (this.dataSource.paginator) {
       this.dataSource.paginator.firstPage();
     }
   }
 
-  public obtenerUsuarios(): void {
+  cargarMaestros(): void {
     this.cargando = true;
-    this.maestrosService.obtenerListaMaestros().subscribe({
-      next: (res: MaestroApi[]) => {
-        const lista = Array.isArray(res) ? res : [];
-        this.maestrosService.listaMaestros = lista;
-        this.dataSource.data = lista;
-        this.cargando = false;
+    const serviceAny = this.maestrosService as unknown as {
+      obtenerListaMaestros: () => Observable<MaestroFila[]>;
+    };
 
-        if (this.paginator) {
-          this.dataSource.paginator = this.paginator;
-        }
-        if (this.sort) {
-          this.dataSource.sort = this.sort;
-        }
+    serviceAny.obtenerListaMaestros().subscribe({
+      next: (res: MaestroFila[]) => {
+        const lista = Array.isArray(res) ? res : [];
+        this.dataSource.data = lista.map((m) => {
+          if (Array.isArray(m.materias_json)) {
+            return m;
+          }
+          try {
+            const parsed = m.materias_array ? JSON.parse(m.materias_array) : [];
+            return { ...m, materias_json: Array.isArray(parsed) ? parsed : [] };
+          } catch {
+            return { ...m, materias_json: [] };
+          }
+        });
+        this.cargando = false;
+        setTimeout(() => this.vincularTabla());
       },
       error: (err: unknown) => {
         console.error('Error al cargar maestros:', err);
-        this.dataSource.data = [];
         this.cargando = false;
+        this.mostrarAviso('Error al cargar la lista de maestros');
       },
     });
   }
 
-  public goEditar(id: number, userId?: number): void {
-    this.router.navigate(['/registro-usuarios', 'maestro', id], {
-      queryParams: userId ? { userId } : {},
-    });
+  public goEditar(idMaestro: number, _idUsuario?: number): void {
+    if (this.rol !== 'administrador') {
+      this.mostrarAviso('No tienes permisos para editar maestros');
+      return;
+    }
+    this.router.navigate(['/registro-usuarios', 'maestro', idMaestro]);
   }
 
-  public delete(id: number, userId?: number): void {
-    console.log('Eliminar maestro con ID:', id, 'userId:', userId);
+  delete(idMaestro: number, idUsuario?: number): void {
+    if (this.rol !== 'administrador') {
+      this.mostrarAviso('No tienes permisos para eliminar maestros');
+      return;
+    }
+
+    if (idUsuario && idUsuario === this.currentUserId) {
+      this.mostrarAviso('No puedes eliminar tu propia cuenta activa');
+      return;
+    }
+
+    const maestro = this.dataSource.data.find((m) => m.id === idMaestro);
+    const nombreCompleto = `${maestro?.user?.first_name ?? ''} ${maestro?.user?.last_name ?? ''}`.trim();
+    const mensaje = `¿Eliminar al maestro "${nombreCompleto || idMaestro}"?`;
+
+    if (this.confirmarEliminarTpl) {
+      const ref = this.snackBar.openFromTemplate(this.confirmarEliminarTpl, {
+        duration: 8000,
+        horizontalPosition: 'end',
+        verticalPosition: 'top',
+        data: {
+          mensaje,
+          onConfirm: () => {
+            ref.dismiss();
+            this.ejecutarEliminacionMaestro(idMaestro);
+          },
+          onCancel: () => ref.dismiss(),
+        },
+      });
+    } else {
+      this.ejecutarEliminacionMaestro(idMaestro);
+    }
+  }
+
+  private ejecutarEliminacionMaestro(idMaestro: number): void {
+    const serviceAny = this.maestrosService as unknown as {
+      eliminarMaestro: (id: number) => Observable<unknown>;
+    };
+
+    serviceAny.eliminarMaestro(idMaestro).subscribe({
+      next: () => {
+        this.dataSource.data = this.dataSource.data.filter((m) => m.id !== idMaestro);
+        this.mostrarAviso('Maestro eliminado correctamente');
+      },
+      error: (err: unknown) => {
+        console.error('Error al eliminar maestro:', err);
+        const httpErr = err as { error?: { detail?: string; message?: string } };
+        this.mostrarAviso(
+          httpErr?.error?.detail || httpErr?.error?.message || 'No se pudo eliminar el maestro'
+        );
+      },
+    });
   }
 }

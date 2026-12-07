@@ -49,6 +49,7 @@
                     type="button"
                     class="btn btn-sm btn-outline-primary"
                     aria-label="Editar administrador"
+                    title="Editar administrador"
                     (click)="goEditar(admin.id)"
                   >
                     <i class="bi bi-pencil-square"></i>
@@ -58,8 +59,9 @@
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-danger"
-                    aria-label="Eliminar administrador"
-                    (click)="delete(admin.id)"
+                    aria-label="Desactivar administrador"
+                    title="Desactivar administrador"
+                    (click)="delete(admin.id, admin.user.id)"
                   >
                     <i class="bi bi-trash3-fill"></i>
                   </button>
@@ -79,4 +81,23 @@
       </div>
     }
   </div>
+
+  <ng-template #confirmarEliminarTpl let-data>
+    <div class="d-flex align-items-center justify-content-between gap-3">
+      <span>{{ data.mensaje }}</span>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-danger" (click)="data.onConfirm()">
+          Eliminar
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-link text-white text-decoration-none p-0 fs-5"
+          aria-label="Cerrar"
+          (click)="data.onCancel()"
+        >
+          &times;
+        </button>
+      </div>
+    </div>
+  </ng-template>
 </div>

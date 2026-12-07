@@ -127,7 +127,26 @@ export class AlumnosService {
     });
   }
 
-  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los alumnos
+  public obtenerAlumnoPorId(id: number): Observable<AlumnoApi> {
+    return this.http.get<AlumnoApi>(`${environment.url_api}/alumnos/`, {
+      headers: this.getAuthHeaders(),
+      params: { id: String(id) },
+    });
+  }
+
+  public editarAlumno(data: any): Observable<unknown> {
+    return this.http.put<unknown>(`${environment.url_api}/alumnos/`, data, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  public eliminarAlumno(id: number): Observable<unknown> {
+    return this.http.delete<unknown>(`${environment.url_api}/alumnos/`, {
+      headers: this.getAuthHeaders(),
+      params: { id: String(id) },
+    });
+  }
+
   public obtenerUsuarios(onSuccess?: (data: AlumnoApi[]) => void, onError?: (err: unknown) => void): void {
     this.http.get<AlumnoApi[]>(`${environment.url_api}/lista-alumnos/`, {
       headers: this.getAuthHeaders(),

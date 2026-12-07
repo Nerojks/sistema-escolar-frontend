@@ -122,7 +122,45 @@ export class MaestrosService {
     });
   }
 
-  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los maestros
+  public obtenerMaestroPorId(id: number): Observable<MaestroApi> {
+    return this.http.get<MaestroApi>(`${environment.url_api}/maestros/`, {
+      headers: this.getAuthHeaders(),
+      params: { id: String(id) },
+    });
+  }
+
+  public editarMaestro(data: any): Observable<unknown> {
+    const materiasRaw = data?.materias_array ?? data?.materias_json ?? [];
+    let materiasArray: string[] = [];
+
+    if (Array.isArray(materiasRaw)) {
+      materiasArray = materiasRaw;
+    } else if (typeof materiasRaw === 'string' && materiasRaw.trim() !== '') {
+      try {
+        const parsed = JSON.parse(materiasRaw);
+        materiasArray = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        materiasArray = [];
+      }
+    }
+
+    const payload = {
+      ...data,
+      materias_array: materiasArray,
+    };
+
+    return this.http.put<unknown>(`${environment.url_api}/maestros/`, payload, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  public eliminarMaestro(id: number): Observable<unknown> {
+    return this.http.delete<unknown>(`${environment.url_api}/maestros/`, {
+      headers: this.getAuthHeaders(),
+      params: { id: String(id) },
+    });
+  }
+
   public obtenerUsuarios(onSuccess?: (data: MaestroApi[]) => void, onError?: (err: unknown) => void): void {
     this.http.get<MaestroApi[]>(`${environment.url_api}/lista-maestros/`, {
       headers: this.getAuthHeaders(),

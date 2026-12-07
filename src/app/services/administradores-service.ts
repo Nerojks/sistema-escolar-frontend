@@ -113,7 +113,27 @@ export class AdministradoresService {
     });
   }
 
-  // Realiza la petición GET y ejecuta la suscripción (subscribe) para obtener los administradores
+  public obtenerAdminPorId(id: number): Observable<AdministradorApi> {
+    return this.http.get<AdministradorApi>(`${environment.url_api}/admin/`, {
+      headers: this.getAuthHeaders(),
+      params: { id: String(id) },
+    });
+  }
+
+  public editarAdmin(data: Partial<DatosAdministrador> & { id: number }): Observable<unknown> {
+    return this.http.put<unknown>(`${environment.url_api}/admin/`, data, {
+      headers: this.getAuthHeaders(),
+    });
+  }
+
+  public desactivarAdmin(id: number, isActive = false): Observable<unknown> {
+    return this.http.patch<unknown>(
+      `${environment.url_api}/admin/`,
+      { id, is_active: isActive },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
   public obtenerUsuarios(onSuccess?: (data: AdministradorApi[]) => void, onError?: (err: unknown) => void): void {
     this.http.get<AdministradorApi[]>(`${environment.url_api}/lista-admins/`, {
       headers: this.getAuthHeaders(),
