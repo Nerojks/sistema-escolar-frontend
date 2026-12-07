@@ -1,11 +1,11 @@
-import { Component, inject, Input, OnInit } from '@angular/core';
+import { Component, inject, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { Location } from '@angular/common';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { MaestrosService } from '../../services/maestros-service';
 import { NotificationService } from '../../services/tools/notification-service';
 import { mensajeError } from '../../shared/mensaje-error';
-import { DatosMaestro, ErroresFormulario, RegistroMaestro } from '../../interfaces/usuarios.interfaces';
+import { ErroresFormulario, RegistroMaestro } from '../../interfaces/usuarios.interfaces';
 
 @Component({
   selector: 'app-registro-maestros',
@@ -14,17 +14,17 @@ import { DatosMaestro, ErroresFormulario, RegistroMaestro } from '../../interfac
   templateUrl: './registro-maestros.html',
   styleUrl: './registro-maestros.scss',
 })
-export class RegistroMaestros implements OnInit {
+export class RegistroMaestros implements OnInit, OnChanges {
   @Input() rol: string = '';
-  @Input() datos_user: DatosMaestro = {} as DatosMaestro;
+  @Input() datos_user: any = {};
+  @Input() editar: boolean = false;
 
   private location = inject(Location);
   private maestrosService = inject(MaestrosService);
   private notificationService = inject(NotificationService);
 
-  public maestro: RegistroMaestro = this.maestrosService.esquemaMaestro();
+  public maestro: RegistroMaestro & { id?: number } = this.maestrosService.esquemaMaestro();
   public errors: ErroresFormulario = {};
-  public editar: boolean = false;
   public idUser: number = 0;
 
   // Variables para el campo de contraseña
@@ -60,6 +60,57 @@ export class RegistroMaestros implements OnInit {
   ngOnInit(): void {
     this.maestro = this.maestrosService.esquemaMaestro();
     this.maestro.rol = this.rol || 'maestro';
+    this.poblarDatosEdicion();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['datos_user'] || changes['editar'] || changes['rol']) {
+      this.poblarDatosEdicion();
+    }
+  }
+
+  private poblarDatosEdicion(): void {
+    this.maestro.rol = this.rol || 'maestro';
+    const raw = this.datos_user;
+    if (raw && (raw.id || raw.id_trabajador || raw.user)) {
+      this.editar = true;
+      this.maestro.id = raw.id;
+      this.idUser = raw.user?.id ?? raw.id ?? 0;
+      this.maestro.id_trabajador = raw.id_trabajador ?? '';
+      this.maestro.first_name = raw.user?.first_name ?? raw.first_name ?? '';
+      this.maestro.last_name = raw.user?.last_name ?? raw.last_name ?? '';
+      this.maestro.email = raw.user?.email ?? raw.email ?? '';
+      this.maestro.telefono = raw.telefono ?? '';
+      this.maestro.rfc = raw.rfc ?? '';
+      this.maestro.cubiculo = raw.cubiculo ?? '';
+      this.maestro.area_investigacion = raw.area_investigacion ?? '';
+
+      if (raw.fecha_nacimiento) {
+        if (raw.fecha_nacimiento instanceof Date) {
+          this.maestro.fecha_nacimiento = raw.fecha_nacimiento;
+        } else {
+          const partes = String(raw.fecha_nacimiento).split('T')[0].split('-');
+          this.maestro.fecha_nacimiento =
+            partes.length === 3
+              ? new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]))
+              : new Date(raw.fecha_nacimiento);
+        }
+      }
+
+      const materiasRaw = raw.materias_array ?? raw.materias_json ?? [];
+      if (Array.isArray(materiasRaw)) {
+        this.maestro.materias_array = [...materiasRaw];
+      } else if (typeof materiasRaw === 'string' && materiasRaw.trim() !== '') {
+        try {
+          const parsed = JSON.parse(materiasRaw);
+          this.maestro.materias_array = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          this.maestro.materias_array = [];
+        }
+      } else {
+        this.maestro.materias_array = [];
+      }
+    }
   }
 
   public regresar(): void {
@@ -111,6 +162,9 @@ export class RegistroMaestros implements OnInit {
       ...this.maestro,
       rol: this.rol || 'maestro',
       fecha_nacimiento: fechaFormateada,
+      materias_array: Array.isArray(this.maestro.materias_array)
+        ? [...this.maestro.materias_array]
+        : [],
     };
 
     this.maestrosService.registrarMaestro(data).subscribe({
@@ -124,9 +178,47 @@ export class RegistroMaestros implements OnInit {
     });
   }
 
-  public actualizar(): void {}
+  public actualizar(): void {
+    this.errors = {};
+    this.errors = this.maestrosService.validarMaestro(this.maestro, true);
 
-  // Agrega o quita una materia de la lista seleccionada
+    if (Object.keys(this.errors).length > 0) {
+      return;
+    }
+
+    const fechaRaw = this.maestro.fecha_nacimiento;
+    const fechaFormateada =
+      fechaRaw instanceof Date
+        ? this.formatearFecha(fechaRaw)
+        : String(fechaRaw || '').split('T')[0];
+
+    const payload = {
+      id: Number(this.maestro.id ?? this.datos_user?.id),
+      id_trabajador: this.maestro.id_trabajador,
+      first_name: this.maestro.first_name,
+      last_name: this.maestro.last_name,
+      email: this.maestro.email,
+      fecha_nacimiento: fechaFormateada,
+      telefono: this.maestro.telefono,
+      rfc: this.maestro.rfc,
+      cubiculo: this.maestro.cubiculo,
+      area_investigacion: this.maestro.area_investigacion,
+      materias_array: Array.isArray(this.maestro.materias_array)
+        ? [...this.maestro.materias_array]
+        : [],
+    };
+
+    this.maestrosService.editarMaestro(payload).subscribe({
+      next: () => {
+        this.notificationService.success('Maestro actualizado correctamente');
+        this.regresar();
+      },
+      error: (error) => {
+        this.notificationService.error(mensajeError(error, 'Error al actualizar el maestro'));
+      },
+    });
+  }
+
   public checkboxChange(event: { checked: boolean }, materia: string): void {
     if (!Array.isArray(this.maestro.materias_array)) {
       this.maestro.materias_array = [];
